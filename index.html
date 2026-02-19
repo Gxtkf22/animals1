@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мемори — Удивительные животные (2 игрока)</title>
+<link href="https://fonts.fontsource.org/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Fredoka',sans-serif;background:linear-gradient(180deg,#6ec6ff 0%,#b3ecff 40%,#e0f7ff 70%,#ffffff 100%);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px;position:relative;overflow-x:hidden}
+body::before{content:'';position:absolute;top:40px;right:80px;width:120px;height:120px;background:radial-gradient(circle,#fff176 40%,#fbc02d 70%);border-radius:50%;box-shadow:0 0 60px rgba(255,223,0,0.8);animation:sunPulse 4s ease-in-out infinite;z-index:0}
+@keyframes sunPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+body::after{content:'';position:absolute;bottom:0;left:0;width:100%;height:120px;background:linear-gradient(180deg,#4caf50 0%,#2e7d32 100%);border-top-left-radius:50% 40px;border-top-right-radius:50% 40px;z-index:0}
+.cloud{position:absolute;width:200px;height:80px;background:white;border-radius:100px;box-shadow:40px 10px 0 0 white,80px 5px 0 0 white,120px 15px 0 0 white;opacity:.8;animation:cloudMove linear infinite;z-index:0}
+.cloud1{top:120px;left:-250px;animation-duration:70s}
+.cloud2{top:200px;left:-300px;transform:scale(.8);animation-duration:100s}
+@keyframes cloudMove{from{transform:translateX(0)}to{transform:translateX(130vw)}}
+.game-container{background:rgba(255,255,255,.95);border-radius:30px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:1000px;width:100%;padding:30px;text-align:center;position:relative;z-index:5}
+h1{font-size:2.2rem;margin-bottom:10px;background:linear-gradient(90deg,#ff6b6b,#ffa502,#4caf50);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{margin-bottom:10px;color:#555}
+.scoreboard{display:flex;justify-content:space-around;margin-bottom:10px;font-weight:600;font-size:1.2rem}
+.current{color:#e67e22}
+.timer{font-weight:700;margin-bottom:15px}
+.game-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;perspective:1000px}
+.card{width:100%;height:0;padding-bottom:100%;position:relative;transform-style:preserve-3d;transition:transform .6s;cursor:pointer;border-radius:20px;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.card.flipped{transform:rotateY(180deg)}
+.card.matched{cursor:default;animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.1)}100%{transform:scale(1)}}
+.card-face{position:absolute;width:100%;height:100%;backface-visibility:hidden;border-radius:20px;display:flex;justify-content:center;align-items:center}
+.card-back{background:linear-gradient(135deg,#3498db,#2c3e50);border:4px solid #2980b9}
+.card-back::before{content:'?';font-size:5rem;color:white}
+.card-front{background:white;border:4px solid #f39c12;transform:rotateY(180deg)}
+.card-front img{width:70%;height:70%;object-fit:contain}
+button{margin-top:15px;padding:10px 25px;border:none;border-radius:30px;background:#27ae60;color:white;font-weight:600;cursor:pointer}
+.quiz-modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;justify-content:center;align-items:center;z-index:100}
+.quiz-box{background:white;padding:30px;border-radius:20px;width:90%;max-width:500px;text-align:center}
+.quiz-option{display:block;margin:10px 0;padding:10px;border-radius:10px;border:none;background:#f0f0f0;cursor:pointer;font-weight:600;color:#222;font-size:1rem}
+.quiz-option:hover{background:#ddd}
+.correct{background:#2ecc71 !important;color:#fff}
+.wrong{background:#e74c3c !important;color:#fff}
+.result{font-size:1.5rem;margin-top:15px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="cloud cloud1"></div>
+<div class="cloud cloud2"></div>
+<div class="game-container">
+<h1>Мемори — Удивительные животные</h1>
+<p class="subtitle">2 игрока + викторина 🎉</p>
+<div class="scoreboard">
+<div id="p1" class="current">Игрок 1: <span id="s1">0</span></div>
+<div id="p2">Игрок 2: <span id="s2">0</span></div>
+</div>
+<div class="timer">⏳ Время хода: <span id="time">15</span> сек</div>
+<div class="game-grid" id="grid"></div>
+<button onclick="initGame()">Новая игра</button>
+<div class="result" id="result"></div>
+</div>
+<div class="quiz-modal" id="quizModal"><div class="quiz-box"><h2 id="quizQuestion"></h2><div id="quizOptions"></div></div></div>
+<script>
+const matchSound=new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg');
+const winSound=new Audio('https://actions.google.com/sounds/v1/cartoon/concussive_hit_guitar_boing.ogg');
+const animals=[{name:'Панда',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/1a18e2a94-0ca4-4ee4-a674-c310557d4360.png'},{name:'Пингвин',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/1b6258848-1339-4c49-a399-72b66ecaa5be.png'},{name:'Змея',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/1a4d15f4c-4644-4ccc-a4a5-c41c02498d09.png'},{name:'Слон',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/147b62921-d11c-4742-8bbd-155cc7b19a6f.png'},{name:'Попугай',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/15130d381-e774-4004-9dee-1b83bf82ad84.png'},{name:'Белка',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/170f6e357-3134-472b-8967-589a0649a42b.png'},{name:'Ёжик',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/12cf7989f-6e2a-4851-81f8-5742d7bcbd88.png'},{name:'Черепаха',img:'https://image.qwenlm.ai/public_source/cd32160a-3bec-4ffa-9fe1-78737eeefc5d/111b96643-1245-456e-aed5-82a7172343e4.png'}];
+const quizzes=[{q:'Что ест панда?',o:['Рыбу','Бамбук','Мясо'],a:1},{q:'Где живёт пингвин?',o:['Антарктида','Пустыня','Лес'],a:0},{q:'Как двигается змея?',o:['Ползает','Бегает','Летает'],a:0},{q:'У кого есть хобот?',o:['Слон','Зебра','Лев'],a:0},{q:'Кто умеет летать?',o:['Попугай','Страус','Пингвин'],a:0},{q:'Что делает белка зимой?',o:['Спит','Запасает орехи','Улетает'],a:1},{q:'У кого иголки?',o:['Ёжик','Лиса','Кот'],a:0},{q:'Кто откладывает яйца?',o:['Черепаха','Собака','Корова'],a:0}];
+let flipped=[],matched=0,lock=false,currentPlayer=1,scores=[0,0],timerInterval,timeLeft=15;
+function initGame(){const grid=document.getElementById('grid');grid.innerHTML='';matched=0;flipped=[];lock=false;currentPlayer=1;scores=[0,0];updateScores();updateTurn();document.getElementById('result').textContent='';let cards=[...animals,...animals];cards.sort(()=>Math.random()-0.5);cards.forEach(animal=>{const card=document.createElement('div');card.className='card';card.dataset.name=animal.name;card.innerHTML=`<div class='card-face card-back'></div><div class='card-face card-front'><img src='${animal.img}'></div>`;card.addEventListener('click',()=>flipCard(card));grid.appendChild(card);});startTimer();}
+function startTimer(){clearInterval(timerInterval);timeLeft=15;document.getElementById('time').textContent=timeLeft;timerInterval=setInterval(()=>{timeLeft--;document.getElementById('time').textContent=timeLeft;if(timeLeft<=0){switchPlayer();startTimer();}},1000);} 
+function flipCard(card){if(lock||card.classList.contains('flipped')||card.classList.contains('matched'))return;card.classList.add('flipped');flipped.push(card);if(flipped.length===2){lock=true;setTimeout(checkMatch,800)}}
+function checkMatch(){const[c1,c2]=flipped;if(c1.dataset.name===c2.dataset.name){c1.classList.add('matched');c2.classList.add('matched');matchSound.play();matched++;showQuiz(c1.dataset.name);}else{c1.classList.remove('flipped');c2.classList.remove('flipped');switchPlayer();}flipped=[];lock=false;if(matched===8)endGame();}
+function showQuiz(name){const index=animals.findIndex(a=>a.name===name);const quiz=quizzes[index];const modal=document.getElementById('quizModal');modal.style.display='flex';document.getElementById('quizQuestion').textContent=quiz.q;const optionsDiv=document.getElementById('quizOptions');optionsDiv.innerHTML='';quiz.o.forEach((opt,i)=>{const btn=document.createElement('button');btn.className='quiz-option';btn.textContent=opt;btn.onclick=()=>answerQuiz(i,quiz.a);optionsDiv.appendChild(btn);});}
+function answerQuiz(choice,correct){const buttons=document.querySelectorAll('.quiz-option');buttons.forEach((b,i)=>{if(i===correct)b.classList.add('correct');if(i===choice&&i!==correct)b.classList.add('wrong');b.disabled=true;});if(choice===correct){scores[currentPlayer-1]++;updateScores();}else switchPlayer();setTimeout(()=>{document.getElementById('quizModal').style.display='none';startTimer();},1500);} 
+function updateScores(){document.getElementById('s1').textContent=scores[0];document.getElementById('s2').textContent=scores[1];}
+function switchPlayer(){currentPlayer=currentPlayer===1?2:1;updateTurn();startTimer();}
+function updateTurn(){document.getElementById('p1').classList.toggle('current',currentPlayer===1);document.getElementById('p2').classList.toggle('current',currentPlayer===2);} 
+function endGame(){clearInterval(timerInterval);winSound.play();confetti({particleCount:200,spread:100});let text='Ничья!';if(scores[0]>scores[1])text='Победил Игрок 1! 🎉';if(scores[1]>scores[0])text='Победил Игрок 2! 🎉';document.getElementById('result').textContent=text;} 
+window.addEventListener('DOMContentLoaded',initGame);
+</script>
+</body>
+</html>
